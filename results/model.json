@@ -1,0 +1,8 @@
+{
+  "feature": "YearsExperience",
+  "target": "Salary",
+  "intercept": 24380.201479473704,
+  "slope": 9423.815323030976,
+  "minimum": 1.2,
+  "maximum": 10.6
+}

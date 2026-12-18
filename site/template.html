@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predicting salaries with linear regression · EADA</title>
+<meta name="description" content="Fit a salary line by hand, estimate a hiring budget and test six predictions. An interactive linear regression case from EADA.">
+<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,{{FONT}}) format("woff2");font-weight:100 900;font-display:swap}
+{{CSS}}</style>
+</head>
+<body>
+<a class="skip" href="#data">Skip to the exercise</a>
+<header><div class="top">
+<a class="brand" href="#start"><img alt="EADA Business School Barcelona" src="data:image/png;base64,{{LOGO}}"><span>AI as a Strategic Business Tool</span></a>
+<nav aria-label="Case sections"><a href="#data">The data</a><a href="#fit">Fit a line</a><a href="#predict">Predict</a><a href="#test">Test the model</a><a href="#decision">Decision</a></nav>
+<button id="menu" aria-label="Show chapters" aria-expanded="false">Chapters ⌄</button></div><div id="progress"></div></header>
+<main id="start">
+<section class="hero">
+<div class="intro">
+<div class="tag light">Case study 03 <i></i> Linear regression</div>
+<h1>Predicting<br><em>salaries</em></h1>
+<p>Two people have 3.3 years of experience. Their salaries differ by $10,000. How much can a straight line tell us about pay?</p>
+<div class="actions"><a class="button gold" href="#data">Start the case <b>↓</b></a><a class="under" href="#fit">Fit a line <span>↗</span></a></div>
+<div class="byline">Jordi Torras <i></i> Online Master in Management</div></div>
+<figure><img alt="Illustration of an analyst studying a scatter plot at a sunlit office desk overlooking the city" src="data:image/png;base64,{{COVER}}"></figure>
+</section>
+<section class="wrap chapter" id="data">
+<div class="eyebrow"><span>01</span> The planning question</div>
+<h2>What would <em>you budget?</em></h2>
+<p class="lead">A finance team is planning a new role. It expects to hire someone with 8.5 years of experience. You have 30 past salaries and the experience associated with each one. What figure would you put in the first draft of the budget?</p>
+<div class="metrics" id="overview"></div>
+<div class="duo">
+<div><h3>One input and one outcome</h3>
+<p>Each row in the <a href="{{KAGGLE}}" target="_blank" rel="noopener">Kaggle dataset</a> pairs years of experience (<i>x</i>) with a recorded salary (<i>y</i>). The first CSV column is a row number. We leave it out of the model.</p>
+<p>The file is sorted by experience. We randomly select 24 rows to fit a line and hold back six to test it. A fixed seed of 42 reproduces the course notebook.</p>
+<p class="fine">This is a fictional planning exercise. We use annual dollars for illustration. The source specifies neither currency nor pay period.</p>
+<div class="actions"><button class="under" id="csv">Download the CSV ↓</button><a class="under" href="{{COLAB}}" target="_blank" rel="noopener">Open in Colab ↗</a></div></div>
+<aside class="card guess"><div class="tag">Before you fit the line</div>
+<label for="guess">Your estimate for 8.5 years</label>
+<output for="guess" id="guessValue"></output>
+<input id="guess" type="range" min="30000" max="150000" step="1000" value="90000">
+<div class="scale"><span>$30k</span><span>$150k</span></div>
+<p>Make a first guess. You’ll see it beside the model’s estimate in the prediction chapter.</p>
+<a class="button" href="#fit">Try fitting the data ↓</a></aside></div>
+<details><summary>Inspect the 24 training records</summary><p>All 30 rows have both fields. The file has no exact duplicates. The six held-out salaries appear in the test chapter. Experience is displayed to one decimal place.</p>
+<div class="scroll"><table><caption class="sr">Training data</caption><thead><tr><th>Source row</th><th>Years of experience</th><th>Salary</th></tr></thead><tbody id="training"></tbody></table></div></details>
+<details><summary>Load and split the data in Python</summary>
+<pre><code>import pandas as pd
+from sklearn.model_selection import train_test_split
+
+df = pd.read_csv("Salary_dataset.csv", index_col=0)
+train, test = train_test_split(df, test_size=0.20, random_state=42)</code></pre></details>
+</section>
+<section class="tint" id="fit"><div class="wrap chapter">
+<div class="eyebrow"><span>02</span> Ordinary least squares</div>
+<h2>Can you fit the line <em>by eye?</em></h2>
+<p class="lead">Each dot represents one training record. Each vertical gap shows the difference between a recorded salary and your estimate. Adjust the intercept and slope to get the training error below $6,000. Then reveal the best fit.</p>
+<div class="workbench">
+<div class="graph"><div class="graphHead"><b>Salary vs. experience</b><label><input id="gaps" type="checkbox" checked> Show gaps</label></div>
+<div id="fitChart"></div>
+<div class="legend"><span><i class="dot"></i> Training salaries</span><span><i class="line"></i> <b id="lineLabel">Your line</b></span><span id="gapKey"><i class="vertical"></i> Residuals</span></div></div>
+<div class="controls">
+<div class="pair"><label for="intercept">Intercept</label><output id="b0" for="intercept"></output></div>
+<input type="range" min="0" max="50000" step="any" id="intercept" value="35000">
+<p class="fine">Where the line meets zero years</p>
+<div class="pair"><label for="slope">Slope</label><output id="b1" for="slope"></output></div>
+<input type="range" min="0" max="15000" step="any" id="slope" value="7000">
+<p class="fine">Change per extra year of experience</p>
+<div class="errorReadout" aria-live="polite"><div class="tag">Training RMSE</div><strong id="fitError"></strong><p id="challenge"></p></div>
+<div class="actions"><button id="best" class="button">Fit least squares</button><button id="resetFit" class="under">Reset ↺</button></div>
+</div></div>
+<div class="equation" id="trialFormula"></div>
+<p>For each point, subtract the predicted salary from the recorded salary to get its <b>residual</b>. Squaring prevents positive and negative errors from cancelling. Ordinary least squares finds the line with the smallest sum of squared residuals. That line also minimises root mean squared error (RMSE) on these 24 records.</p>
+<details><summary>Fit the same line in Python</summary>
+<pre><code>from sklearn.linear_model import LinearRegression
+
+model = LinearRegression()
+model.fit(train[["YearsExperience"]], train["Salary"])
+print(model.intercept_, model.coef_[0])</code></pre>
+<p>The intercept and slope are the two numbers the model learns. The browser calculates them from the same training rows as scikit-learn.</p></details>
+</div></section>
+<section class="night" id="predict"><div class="wrap chapter">
+<div class="eyebrow"><span>03</span> Make a prediction</div>
+<h2>Read a salary <em>from the line</em></h2>
+<p class="lead">From here on, we use the fitted model. The model estimates about $9,424 more for each additional year of experience. That describes differences across records. It cannot tell us what raise an individual will receive next year.</p>
+<div class="workbench forecast">
+<div class="graph"><div class="graphHead"><b>Fitted salary</b><span>24 training records</span></div><div id="predictChart"></div>
+<div class="legend"><span><i class="dot"></i> Observed</span><span><i class="marker"></i> Prediction</span><span><i class="extension"></i> Extrapolation</span></div></div>
+<div class="controls"><div class="pair"><label for="years">Experience</label><output for="years" id="yearsLabel"></output></div>
+<input type="range" id="years" min="0" max="15" value="8.5" step="0.1"><div class="scale"><span>0 years</span><span>15 years</span></div>
+<div class="tabs" id="presets" role="group" aria-label="Example years of experience"></div>
+<div class="errorReadout" aria-live="polite"><div class="tag">Predicted salary</div><strong id="prediction"></strong><p id="range"></p></div>
+</div></div>
+<div class="equation" id="formula"></div>
+<p class="fine">The equation shows rounded coefficients. The calculation uses full precision. The data span 1.2 to 10.6 years. Beyond those limits we are extending the line without observations to support it.</p>
+<div id="comparison"></div>
+<details><summary>Predict a new salary in Python</summary><pre><code>new_role = pd.DataFrame({"YearsExperience": [8.5]})
+prediction = model.predict(new_role)[0]
+print(round(prediction, 2))</code></pre>
+<p>At zero years the equation returns its intercept. Even though we can calculate this number, the sample gives us no observations at zero years.</p></details>
+</div></section>
+<section id="test" class="wrap chapter">
+<div class="eyebrow"><span>04</span> Test on unseen data</div>
+<h2>How far off were <em>the estimates?</em></h2>
+<p class="lead">We now reveal the six salaries set aside before training. The line stays fixed. How many predictions fall within an error the finance team could tolerate?</p>
+<div class="metrics" id="scores"></div>
+<div class="tolerance"><div><div class="pair"><label for="limit">Acceptable error</label><output for="limit" id="limitValue"></output></div>
+<input type="range" id="limit" min="0" max="12000" step="500" value="5000"><div class="scale"><span>$0</span><span>$12,000</span></div></div>
+<div aria-live="polite" id="within"></div></div>
+<div class="testHead"><h3>Six predictions, six residuals</h3><button class="under" id="export">Export results ↓</button></div>
+<p class="fine">Select a row to inspect the arithmetic. Negative residuals sit to the left of zero. Positive residuals sit to the right.</p>
+<div class="resultTable"><div class="resultLabels"><span>Years</span><span>Actual</span><span>Predicted</span><span>Residual</span><span>← Overestimate &nbsp; · &nbsp; Underestimate →</span><span>Within<br class="mobileBreak"> limit?</span></div>
+<div id="tests" role="group" aria-label="Inspect a test record"></div></div>
+<div id="inspect" aria-live="polite"></div>
+<details><summary>How should we interpret MAE, RMSE and R²?</summary>
+<p><b>Mean absolute error (MAE)</b> averages the sizes of the misses. It gives each dollar of error equal weight.</p>
+<p><b>Root mean squared error (RMSE)</b> squares each error, averages the squares and takes the square root. Larger misses count more. This puts the result back in salary units.</p>
+<p><b>R²</b> compares the sum of squared errors with the sum of squared distances from the test set’s mean salary. Here, the line accounts for about 90% of variation in the six test salaries. R² says nothing about the fraction of estimates within a particular dollar tolerance.</p>
+<pre><code>import numpy as np
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+actual = test["Salary"]
+predicted = model.predict(test[["YearsExperience"]])
+print(mean_absolute_error(actual, predicted))
+print(np.sqrt(mean_squared_error(actual, predicted)))
+print(r2_score(actual, predicted))</code></pre></details>
+<details><summary>Would a different split change the result?</summary><p>Each row below repeats the same 80/20 procedure with a different random seed. Each time, we refit the line using only its 24 training salaries. Six observations give an unstable estimate of future performance.</p>
+<div class="scroll"><table><thead><tr><th>Seed</th><th>Test RMSE</th><th>Test R²</th><th>At 8.5 years</th></tr></thead><tbody id="splits"></tbody></table></div>
+<p>The test groups overlap. These runs show sensitivity to the split. We keep the original seed of 42 throughout the exercise.</p></details>
+</section>
+<section class="tint" id="decision"><div class="wrap chapter">
+<div class="eyebrow"><span>05</span> The budget decision</div>
+<h2>Same experience. <em>Different salaries.</em></h2>
+<p class="lead">The two people from the opening question both have 3.3 years of experience. Because experience is the only input, the line gives them exactly the same estimate.</p>
+<div id="twins"></div>
+<p>Job responsibilities, location, working hours and seniority could all matter. None appears in these records. Historical pay can also reflect past inequities. A strong fit on six test cases cannot establish that the estimates are fair across groups.</p>
+<div class="question"><span>Class discussion</span><p>Would you use this estimate in a draft budget? What else would you need before setting an individual salary?</p></div>
+<div class="final"><div class="tag light">Your analyst brief</div><h3>Return to the hiring budget</h3>
+<p>Give the finance team a planning figure, describe a risk using the test results and name one source of evidence you would seek next.</p>
+<div id="evidence"></div>
+<label for="notes">Your recommendation</label><textarea rows="4" id="notes" placeholder="For a first budget, I would … The largest risk is … I would check …"></textarea>
+<div class="actions"><button class="button gold" id="save">Download my brief ↓</button><a class="under" href="#test">Review the errors ↑</a></div>
+<small>Your note stays in this tab. The download includes your original estimate, the fitted prediction and the current error tolerance.</small></div>
+<div class="resources"><div><h3>Reproduce the analysis</h3><p>Run the English notebook or download the Python project with the data, fitted model, chart and tests.</p></div>
+<div><a class="button" target="_blank" rel="noopener" href="{{COLAB}}">Open in Colab ↗</a><button class="under" id="download">Download project ↓</button></div></div>
+</div></section>
+</main>
+<footer><div class="wrap"><div><b>AI as a Strategic Business Tool</b><br>Case 03 · Jordi Torras · EADA</div>
+<div><a target="_blank" rel="noopener" href="{{KAGGLE}}">Kaggle dataset ↗</a><a target="_blank" rel="noopener" href="{{REPO}}">GitHub project ↗</a><a href="#start">Back to top ↑</a></div></div></footer>
+<noscript>Enable JavaScript to fit and explore the line.</noscript>
+<script type="application/json" id="payload">{{DATA}}</script>
+<script type="application/octet-stream" id="file">{{FILE}}</script>
+<script type="application/octet-stream" id="archive">{{ZIP}}</script>
+<script>{{JS}}</script>
+<!-- {{LICENSE}} -->
+</body></html>
